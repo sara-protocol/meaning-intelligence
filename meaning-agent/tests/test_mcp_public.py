@@ -155,34 +155,36 @@ class BindingConfigTests(unittest.TestCase):
 
 
 class AuthenticationTests(unittest.TestCase):
-    def test_missing_and_wrong_tokens_are_rejected_on_health_and_mcp(self):
+    def test_health_is_exempt_from_auth_but_mcp_still_requires_token(self):
         env = {"MI_MCP_PUBLIC_TOKEN": STRONG_TOKEN}
         with running_server(env=env) as server:
-            missing = request(server, "GET", "/health")
-            wrong = request(server, "GET", "/health", headers=auth(WRONG_TOKEN))
-            self.assertEqual(missing[0], 401)
-            self.assertEqual(wrong[0], 401)
-            self.assertEqual(missing[1], wrong[1])
-            self.assertEqual(missing[2]["www-authenticate"], "Bearer")
+            # Liveness probes need no token, right or wrong: /health only
+            # reports status and carries no resource data.
+            self.assertEqual(request(server, "GET", "/health")[0], 200)
+            self.assertEqual(request(server, "GET", "/health", headers=auth(WRONG_TOKEN))[0], 200)
             self.assertEqual(request(server, "GET", "/health", headers=auth())[0], 200)
+            # Every other path still requires a valid token.
             self.assertEqual(request(server, "GET", "/unknown")[0], 401)
+            self.assertEqual(request(server, "POST", "/mcp", body={})[0], 401)
             self.assertEqual(request(server, "POST", "/mcp", body={}, headers=auth(WRONG_TOKEN))[0], 401)
             self.assertEqual(server.delegate_calls, 0)
 
     def test_wrong_token_uses_constant_time_comparison(self):
         with running_server(env={"MI_MCP_PUBLIC_TOKEN": STRONG_TOKEN}) as server:
             with mock.patch("meaning_agent.mcp_public.hmac.compare_digest", wraps=hmac.compare_digest) as compare:
-                self.assertEqual(request(server, "GET", "/health", headers=auth(WRONG_TOKEN))[0], 401)
+                self.assertEqual(request(server, "POST", "/mcp", body={}, headers=auth(WRONG_TOKEN))[0], 401)
             compare.assert_called_once()
 
     def test_duplicate_authorization_headers_are_rejected(self):
         with running_server(env={"MI_MCP_PUBLIC_TOKEN": STRONG_TOKEN}) as server:
             connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
             try:
-                connection.putrequest("GET", "/health")
+                connection.putrequest("POST", "/mcp")
                 connection.putheader("Authorization", f"Bearer {STRONG_TOKEN}")
                 connection.putheader("Authorization", f"Bearer {STRONG_TOKEN}")
-                connection.endheaders()
+                connection.putheader("Content-Type", "application/json")
+                connection.putheader("Content-Length", "2")
+                connection.endheaders(b"{}")
                 response = connection.getresponse()
                 self.assertEqual(response.status, 401)
                 response.read()
@@ -194,7 +196,7 @@ class AuthenticationTests(unittest.TestCase):
         stderr = io.StringIO()
         with running_server(env={"MI_MCP_PUBLIC_TOKEN": STRONG_TOKEN}) as server:
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-                response = request(server, "GET", "/health", headers=auth(WRONG_TOKEN))
+                response = request(server, "POST", "/mcp", body={}, headers=auth(WRONG_TOKEN))
                 self.assertEqual(response[0], 401)
                 self.assertNotIn(STRONG_TOKEN, json.dumps(response[1]))
                 self.assertNotIn(WRONG_TOKEN, json.dumps(response[1]))
