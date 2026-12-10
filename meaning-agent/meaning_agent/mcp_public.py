@@ -330,11 +330,17 @@ def secure_handler(base_handler: type[BaseHTTPRequestHandler]) -> type[BaseHTTPR
         def _handle_public(self, method: str):
             if not self._rate_allowed():
                 return
-            if not self._authenticated():
+            # Liveness-probe exemption: GET /health is a read-only status
+            # endpoint carrying no resource data, so monitoring may call it
+            # without a token. Every other path still requires Bearer auth
+            # when a token is configured. Rate limiting and the host /
+            # origin / method guards below still apply to the probe.
+            is_health_probe = method == "GET" and self.path == "/health"
+            if not is_health_probe and not self._authenticated():
                 return
             if not self._request_allowed(method):
                 return
-            if method == "GET" and self.path == "/health":
+            if is_health_probe:
                 self._send_health()
                 return
             try:
