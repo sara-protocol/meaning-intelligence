@@ -290,6 +290,12 @@ def secure_handler(base_handler: type[BaseHTTPRequestHandler]) -> type[BaseHTTPR
         def send_error(self, code, message=None, explain=None):
             # Replace stdlib HTML/parser errors, which can echo raw request
             # lines, with fixed JSON messages that contain no request data.
+            # NOTE: while the request line is being parsed, stdlib leaves
+            # request_version at the HTTP/0.9 default, and send_response_only
+            # / end_headers silently drop the status line and headers for
+            # HTTP/0.9. Force HTTP/1.1 here so the fixed JSON error is a
+            # complete HTTP response (status line + headers + body).
+            self.request_version = "HTTP/1.1"
             category = "method_not_allowed" if code == 501 else "invalid_request"
             self._send_public_error(code, category)
 
