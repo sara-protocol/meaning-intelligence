@@ -1,0 +1,14 @@
+{
+  // Cloudflare project is a Worker (Workers Builds, wrangler deploy/preview).
+  // Entry is the existing MCP handler; static files in repo root are assets.
+  // Only /api/* runs the Worker first, everything else serves static files.
+  "name": "meaning-intelligence",
+  "main": "functions/api/mcp.js",
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "previews": {}
+}
