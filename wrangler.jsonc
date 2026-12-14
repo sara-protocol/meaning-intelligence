@@ -1,10 +1,14 @@
 {
-  // Meaning Intelligence is a Cloudflare Pages project:
-  // static files live in the repository root and functions/api/mcp.js
-  // is a Pages Function. Without this file, `npx wrangler deploy`
-  // cannot tell Worker from Pages and every build fails at deploy.
+  // Cloudflare project is a Worker (Workers Builds, wrangler deploy/preview).
+  // Entry is the existing MCP handler; static files in repo root are assets.
+  // Only /api/* runs the Worker first, everything else serves static files.
   "name": "meaning-intelligence",
-  "pages_build_output_dir": ".",
+  "main": "functions/api/mcp.js",
   "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
   "previews": {}
 }
