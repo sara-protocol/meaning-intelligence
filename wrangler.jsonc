@@ -1,0 +1,9 @@
+{
+// Meaning Intelligence is a Cloudflare Pages project:
+// static files live in the repository root and functions/api/mcp.js
+// is a Pages Function. Without this file, `npx wrangler deploy`
+// cannot tell Worker from Pages and every build fails at deploy.
+"name": "meaning-intelligence",
+"pages_build_output_dir": ".",
+"compatibility_date": "2026-12-14"
+}
